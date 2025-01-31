@@ -1,0 +1,1 @@
+from aprsd_trip_extension.cmds import server  # noqa: F401
