@@ -8,7 +8,7 @@ import aprsd
 import click
 from aprsd import cli_helper, packets, plugin
 from aprsd import threads as aprsd_threads
-from aprsd.client import client_factory
+from aprsd.client.client import APRSDClient
 from aprsd.threads import keepalive, registry, rx, tx
 from aprsd.threads import stats as stats_thread
 from oslo_config import cfg
@@ -170,17 +170,17 @@ def server(ctx):
         LOG.info(p)
 
     # Make sure we have 1 client transport enabled
-    if not client_factory.is_client_enabled():
+    if not APRSDClient().is_enabled():
         LOG.error("No Clients are enabled in config.")
         sys.exit(-1)
 
-    if not client_factory.is_client_configured():
+    if not APRSDClient().is_configured():
         LOG.error("APRS client is not properly configured in config file.")
         sys.exit(-1)
 
     # Creates the client object
     LOG.info("Creating client connection")
-    aprs_client = client_factory.create()
+    aprs_client = APRSDClient()
     LOG.info(aprs_client)
     if not aprs_client.login_success:
         # We failed to login, will just quit!
