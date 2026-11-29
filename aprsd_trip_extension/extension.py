@@ -1,1 +1,1 @@
-from aprsd_trip_extension.cmds import server  # noqa: F401
+from aprsd_trip_extension.cmds import listen, server  # noqa: F401

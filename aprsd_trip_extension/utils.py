@@ -1,6 +1,28 @@
+import datetime
+import logging
+import time
+
 import update_checker
+from aprsd import packets
+from aprsd import threads as aprsd_threads
 
 import aprsd_trip_extension
+
+LOG = logging.getLogger("APRSD")
+
+
+def signal_handler(sig, frame):
+    """Stop all APRSD threads and write the packet tracking stores to disk."""
+    # APRSDThreadList holds every thread started through APRSDThread.
+    aprsd_threads.APRSDThreadList().stop_all()
+    if "subprocess" not in str(frame):
+        LOG.info(
+            f"Ctrl+C, Sending all threads exit! Can take up to 10 seconds {datetime.datetime.now()}",
+        )
+        time.sleep(1.5)
+        packets.PacketTrack().save()
+        packets.WatchList().save()
+        packets.SeenList().save()
 
 
 def _check_version():
@@ -17,4 +39,7 @@ def _check_version():
         # probably can't get in touch with pypi for some reason
         # Lets put up an error and move on.  We might not
         # have internet in this aprsd deployment.
-        return 1, "Couldn't check for new version of APRSD Extension (aprsd-trip-extension)"
+        return (
+            1,
+            "Couldn't check for new version of APRSD Extension (aprsd-trip-extension)",
+        )
