@@ -1,15 +1,13 @@
-import datetime
 import logging
 import signal
 import sys
-import time
 
 import aprsd
 import click
 from aprsd import cli_helper, packets, plugin
 from aprsd import threads as aprsd_threads
 from aprsd.client.client import APRSDClient
-from aprsd.threads import keepalive, registry, rx, tx
+from aprsd.threads import keepalive, registry, rx, service, tx
 from aprsd.threads import stats as stats_thread
 from oslo_config import cfg
 
@@ -24,24 +22,6 @@ from aprsd_trip_extension import (  # noqa
 
 CONF = cfg.CONF
 LOG = logging.getLogger("APRSD")
-
-
-def signal_handler(sig, frame):
-    print("signal_handler: called")
-    # APRSD based threads are automatically added
-    # to the APRSDThreadList when started.
-    # This will tell them all to stop.
-    aprsd_threads.APRSDThreadList().stop_all()
-    if "subprocess" not in str(frame):
-        LOG.info(
-            "Ctrl+C, Sending all threads exit! Can take up to 10 seconds {}".format(
-                datetime.datetime.now(),
-            ),
-        )
-        time.sleep(1.5)
-        packets.PacketTrack().save()
-        packets.WatchList().save()
-        packets.SeenList().save()
 
 
 class TRIPPRocessThread(rx.APRSDPluginProcessPacketThread):
@@ -135,10 +115,10 @@ class TRIPPRocessThread(rx.APRSDPluginProcessPacketThread):
 def server(ctx):
     """APRSD Extension to run the TRIP service"""
 
-    signal.signal(signal.SIGINT, signal_handler)
-    signal.signal(signal.SIGTERM, signal_handler)
+    signal.signal(signal.SIGINT, utils.signal_handler)
+    signal.signal(signal.SIGTERM, utils.signal_handler)
 
-    server_threads = aprsd_threads.APRSDThreadRegistry()
+    server_threads = service.ServiceThreads()
 
     LOG.info(f"APRSD version: {aprsd.__version__}")
     level, msg = utils._check_version()
@@ -170,11 +150,11 @@ def server(ctx):
         LOG.info(p)
 
     # Make sure we have 1 client transport enabled
-    if not APRSDClient().is_enabled():
+    if not APRSDClient.is_enabled():
         LOG.error("No Clients are enabled in config.")
         sys.exit(-1)
 
-    if not APRSDClient().is_configured():
+    if not APRSDClient.is_configured():
         LOG.error("APRS client is not properly configured in config file.")
         sys.exit(-1)
 
@@ -182,9 +162,9 @@ def server(ctx):
     LOG.info("Creating client connection")
     aprs_client = APRSDClient()
     LOG.info(aprs_client)
-    if not aprs_client.login_success:
+    if not aprs_client.login_success():
         # We failed to login, will just quit!
-        msg = f"Login Failure: {aprs_client.login_failure}"
+        msg = f"Login Failure: {aprs_client.login_failure()}"
         LOG.error(msg)
         print(msg)
         sys.exit(-1)
@@ -211,6 +191,6 @@ def server(ctx):
 
     LOG.info("Starting all threads")
     # Start all your threads
-    aprsd_threads.APRSDThreadRegistry().start()
+    server_threads.start()
     # Join on all of them to correctly wait for them to complete
-    aprsd_threads.APRSDThreadRegistry().join()
+    server_threads.join()
